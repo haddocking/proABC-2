@@ -1,0 +1,6 @@
+# Codacy runs Prospector; disable its pydocstyle checks so it does not add
+# docstring rules (D205/D209/D213/D400) that the repository does not enforce
+# (its ruff config selects only B, D3, E, F) and that conflict with the
+# first-line-summary docstrings used throughout the code.
+pydocstyle:
+  run: false

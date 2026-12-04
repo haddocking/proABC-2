@@ -1,12 +1,8 @@
 ---
-# Codacy should check the same things the repository enforces: ruff (see
-# .trunk/configs/ruff.toml, select = B, D3, E, F). Prospector adds pydocstyle
-# docstring rules (D205/D209/D213/D400) that the project does not use and that
-# conflict with its first-line-summary style, so it is turned off. Tests are
-# excluded so the pytest `assert` statements are not flagged as asserts in
-# non-test code.
-engines:
-  prospector:
-    enabled: false
+# Keep Codacy in line with what the repository enforces with ruff (see
+# .trunk/configs/ruff.toml, select = B, D3, E, F). Prospector's pydocstyle
+# checks are turned off in .prospector.yaml. Tests are excluded here so the
+# pytest `assert` statements are not reported as asserts in non-test code (as
+# the whiscy repository already does).
 exclude_paths:
   - "tests/**"
