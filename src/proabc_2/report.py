@@ -17,9 +17,9 @@ from string import Template
 # Mol* mvs-stories bundle used for the 3D viewer (loaded from a CDN).
 MOLSTAR_VERSION = "5.13.1"
 
-# 3D-viewer colours per chain: (whole-chain cartoon, active residues).
-VIEWER_HEAVY = ("#9ecae1", "#08519c")  # blue family
-VIEWER_LIGHT = ("#fdd0a2", "#d94801")  # orange family
+# 3D-viewer colours per chain: (whole-chain ribbon, active residues).
+VIEWER_HEAVY = ("#9ecae1", "#2171b5")  # light blue ribbon, darker blue residues
+VIEWER_LIGHT = ("#fcae91", "#cb181d")  # light red ribbon, darker red residues
 
 # Colours of the three predicted interaction types.
 COLORS = {"pt": "#4393c3", "hb": "#5aae61", "hy": "#e08214"}
@@ -353,7 +353,7 @@ def _write_mvsj(jobid, structure, chains, heavy_df, light_df, threshold):
         title="Predicted paratope",
         description=(
             f"Active residues (pt ≥ {threshold:g}) of the heavy chain in blue "
-            "and the light chain in orange, as sticks."
+            "and the light chain in red, as sticks."
         ),
     )
     state = MVSJ(
