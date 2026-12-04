@@ -42,6 +42,9 @@ TEMPLATE = Template("""\
   pre { white-space: pre-wrap; background: #f6f5f3; padding: 0.5rem;
         border: 1px solid #ddd; }
   svg .hit:hover { fill: rgba(0, 0, 0, 0.05); }
+  #tip { position: fixed; z-index: 10; pointer-events: none; display: none;
+         background: #333; color: #fff; padding: 4px 7px; border-radius: 4px;
+         font-size: 12px; white-space: pre; line-height: 1.3; }
   table.sortable th { cursor: pointer; }
   table.sortable th::after { content: " \\2195"; color: #bbb; }
   table.sortable th[data-dir=asc]::after { content: " \\25B2"; color: #333; }
@@ -61,7 +64,24 @@ ${chains}<section>
 residues; it does not predict the antigen epitope. Relate the predictions to
 what you already know about the complex before using them for docking.</p>
 </section>
+<div id="tip"></div>
 <script>
+// Show a tooltip (residue number, amino acid, probabilities) while hovering
+// over a residue's band in a plot.
+(function () {
+  var tip = document.getElementById('tip');
+  document.querySelectorAll('svg .hit').forEach(function (el) {
+    el.addEventListener('mousemove', function (e) {
+      tip.textContent = el.getAttribute('data-tip');
+      tip.style.display = 'block';
+      tip.style.left = (e.clientX + 12) + 'px';
+      tip.style.top = (e.clientY + 12) + 'px';
+    });
+    el.addEventListener('mouseleave', function () {
+      tip.style.display = 'none';
+    });
+  });
+})();
 // Sort a table by a column on a click on its header, again to reverse.
 document.querySelectorAll('table.sortable th').forEach(function (th) {
   th.title = 'Click to sort';
@@ -109,32 +129,42 @@ def _plot(df, threshold):
         f'<svg viewBox="0 0 {width} {height}" '
         f'xmlns="http://www.w3.org/2000/svg" role="img">'
     ]
-    # y grid and labels
-    for v in (0.0, 0.25, 0.5, 0.75, 1.0):
+    # y grid every 0.1, with a label every 0.2
+    for k in range(11):
+        v = k / 10
         yy = y(v)
         parts.append(
             f'<line x1="{left}" y1="{yy:.1f}" x2="{width - right}" y2="{yy:.1f}" '
             f'stroke="#eee"/>'
         )
-        parts.append(
-            f'<text x="{left - 5}" y="{yy + 3:.1f}" text-anchor="end" '
-            f'font-size="10" fill="#666">{v:g}</text>'
-        )
+        if k % 2 == 0:
+            parts.append(
+                f'<text x="{left - 5}" y="{yy + 3:.1f}" text-anchor="end" '
+                f'font-size="10" fill="#666">{v:g}</text>'
+            )
     # threshold line
     yt = y(threshold)
     parts.append(
         f'<line x1="{left}" y1="{yt:.1f}" x2="{width - right}" y2="{yt:.1f}" '
         f'stroke="#999" stroke-dasharray="4 3"/>'
     )
-    # x ticks: every ~10 residues, by Chothia label
-    tick = max(1, n // 12)
+    # x axis: a tick on every residue, with a Chothia label every ~5
+    baseline = height - bottom
     chothia = list(df["Chothia"])
-    for i in range(0, n, tick):
+    label_every = max(1, round(n / 24))
+    for i in range(n):
         xx = x(i)
+        major = i % label_every == 0
         parts.append(
-            f'<text x="{xx:.1f}" y="{height - bottom + 14}" text-anchor="middle" '
-            f'font-size="9" fill="#666">{escape(str(chothia[i]))}</text>'
+            f'<line x1="{xx:.1f}" y1="{baseline}" x2="{xx:.1f}" '
+            f'y2="{baseline + (5 if major else 3)}" '
+            f'stroke="{"#888" if major else "#ccc"}"/>'
         )
+        if major:
+            parts.append(
+                f'<text x="{xx:.1f}" y="{baseline + 15}" text-anchor="middle" '
+                f'font-size="9" fill="#666">{escape(str(chothia[i]))}</text>'
+            )
     parts.append(
         f'<text x="{left}" y="{height - 4}" font-size="10" fill="#666">'
         f'Chothia position</text>'
@@ -161,14 +191,15 @@ def _plot(df, threshold):
         resid = str(chothia[i])
         if pdb and pdb[i] != "":
             resid += f" (PDB {pdb[i]})"
+        # Two lines, joined by a newline, shown by the tooltip script below.
         tip = (
-            f"{resid}  {seqs[i]}\npt {r['pt']:.2f}  hb {r['hb']:.2f}  "
-            f"hy {r['hy']:.2f}"
+            f"{escape(resid)} {escape(str(seqs[i]))}&#10;"
+            f"pt {r['pt']:.2f}  hb {r['hb']:.2f}  hy {r['hy']:.2f}"
         )
         parts.append(
             f'<rect class="hit" x="{x(i) - step / 2:.1f}" y="{top}" '
-            f'width="{step}" height="{plot_h}" fill="transparent">'
-            f"<title>{escape(tip)}</title></rect>"
+            f'width="{step}" height="{plot_h}" fill="transparent" '
+            f'data-tip="{tip}"/>'
         )
     parts.append("</svg>")
     return "".join(parts)
