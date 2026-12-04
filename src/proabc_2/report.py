@@ -195,7 +195,12 @@ def _active_list(df, threshold):
         active.append(resid if resid is not None else str(r["Chothia"]))
     if not active:
         return "<p>No residue reaches the threshold.</p>"
-    return f"<pre>{escape(', '.join(active))}</pre>"
+    note = (
+        "These residues are numbered as in the uploaded structure (PDB) file."
+        if pdb
+        else "These residues use the Chothia numbering scheme."
+    )
+    return f"<pre>{escape(', '.join(active))}</pre><p><i>{note}</i></p>"
 
 
 def _table(df, threshold):
