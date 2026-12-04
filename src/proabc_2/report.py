@@ -42,6 +42,8 @@ TEMPLATE = Template("""\
   pre { white-space: pre-wrap; background: #f6f5f3; padding: 0.5rem;
         border: 1px solid #ddd; }
   svg .hit:hover { fill: rgba(0, 0, 0, 0.05); }
+  .cols { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+  .cols > div { flex: 1 1 320px; min-width: 0; }
   #tip { position: fixed; z-index: 10; pointer-events: none; display: none;
          background: #333; color: #fff; padding: 4px 7px; border-radius: 4px;
          font-size: 12px; white-space: pre; line-height: 1.3; }
@@ -255,21 +257,36 @@ def _table(df, threshold):
     )
 
 
-def _chain_section(name, df, threshold):
+def _two_columns(heavy_html, light_html):
+    """Lay the heavy and light blocks out side by side."""
     return (
-        f"<section><h3>{escape(name)} chain</h3>"
-        f"{_legend()}{_plot(df, threshold)}"
-        f"<h4>HADDOCK active residues (pt &ge; {threshold})</h4>"
-        f"{_active_list(df, threshold)}"
-        f"{_table(df, threshold)}</section>"
+        f'<div class="cols">'
+        f"<div><h4>Heavy chain</h4>{heavy_html}</div>"
+        f"<div><h4>Light chain</h4>{light_html}</div>"
+        f"</div>"
     )
 
 
 def write_report(jobid, heavy_df, light_df, threshold):
     """Write report.html for the heavy and light predictions in `jobid`."""
-    chains = _chain_section("Heavy", heavy_df, threshold) + _chain_section(
-        "Light", light_df, threshold
+    # The two plots are stacked (one sequence position scale), while the active
+    # lists and the tables are laid out in two columns.
+    plots = (
+        f"<section><h3>Predicted probabilities</h3>{_legend()}"
+        f"<h4>Heavy chain</h4>{_plot(heavy_df, threshold)}"
+        f"<h4>Light chain</h4>{_plot(light_df, threshold)}</section>"
     )
+    active = (
+        f"<section><h3>HADDOCK active residues (pt &ge; {threshold})</h3>"
+        f"{_two_columns(_active_list(heavy_df, threshold), _active_list(light_df, threshold))}"
+        f"</section>"
+    )
+    tables = (
+        f"<section><h3>Prediction tables</h3>"
+        f"{_two_columns(_table(heavy_df, threshold), _table(light_df, threshold))}"
+        f"</section>"
+    )
+    chains = plots + active + tables
     html = TEMPLATE.substitute(threshold=f"{threshold:g}", chains=chains)
     with open(os.path.join(jobid, "report.html"), "w") as f:
         f.write(html)
