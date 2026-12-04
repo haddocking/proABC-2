@@ -100,6 +100,9 @@ They consist of several columns:
 - **hb**: probability of making a hydrogen bonds with the antigen
 - **hy**: probability of making a hydrophobic interaction with the antigen
 
+When a structure is given (see above), a **PDB_resid** column is added with the
+residue numbering of the PDB/mmCIF file (including insertion codes).
+
 | Chothia | Sequence |  pt  |  hb  |  hy  |
 | :-----: | :------: | :--: | :--: | :--: |
 |    1    |    E     | 0.23 | 0.17 | 0.24 |
@@ -133,6 +136,17 @@ $ head proabc2-prediction/*pred.csv
 7,8,P,0.15,0.14,0.13
 8,9,S,0.14,0.14,0.14
 ```
+
+#### report.html
+
+The `report.html` is a single, self-contained page (no internet needed) that
+summarises the prediction. For each chain it shows the pt/hb/hy probabilities as
+interactive plots along the sequence and a sortable table, and it lists the
+residues above the cut-off as a HADDOCK active-residue list. A slider lets you
+change the pt cut-off and updates the plots, tables and active lists live. When
+a structure is provided, the report also embeds a 3D [Mol\*](https://molstar.org)
+viewer that highlights the predicted residues on the structure, and the active
+lists use the PDB numbering.
 
 **proABC-2** also accepts the DNA sequences of the antibody chains and uses the [_Biopython Seq module_](https://biopython.org/DIST/docs/api/Bio.Seq-module.html) for the translation into protein sequences.
 
