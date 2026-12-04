@@ -27,6 +27,15 @@ The docker image is available on the Github Container Registry and can be pulled
 docker pull ghcr.io/haddocking/proabc-2:latest
 ```
 
+The image is `linux/amd64` only, because IGBLAST ships no arm64 Linux binary.
+On an Apple Silicon (arm64) Mac it runs under emulation; build and run it with
+`--platform linux/amd64`, for example:
+
+```bash
+docker build --platform linux/amd64 -t proabc-2 .
+docker run --platform linux/amd64 --rm ... proabc-2 ...
+```
+
 ### Local
 
 > proABC-2 has some [third-party](THIRD_PARTY.md) dependencies that must be installed before running the software.
