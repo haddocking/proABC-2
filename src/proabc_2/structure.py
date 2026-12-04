@@ -61,8 +61,8 @@ def add_pdb_numbering(pred_df, seq, resids):
 
     # Walk the aligned blocks, pairing prediction index i with structure index j
     mapping = {}
-    for (i0, i1), (j0, j1) in zip(*alignment.aligned):
-        for i, j in zip(range(i0, i1), range(j0, j1)):
+    for (i0, i1), (j0, j1) in zip(*alignment.aligned, strict=True):
+        for i, j in zip(range(i0, i1), range(j0, j1), strict=True):
             mapping[i] = resids[j]
 
     pred_df = pred_df.copy()
