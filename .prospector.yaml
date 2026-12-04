@@ -1,6 +1,12 @@
-# Codacy runs Prospector; disable its pydocstyle checks so it does not add
-# docstring rules (D205/D209/D213/D400) that the repository does not enforce
-# (its ruff config selects only B, D3, E, F) and that conflict with the
-# first-line-summary docstrings used throughout the code.
+# Codacy runs Prospector; keep only the checks the repository also enforces
+# with ruff (see .trunk/configs/ruff.toml, select = B, D3, E, F). pydocstyle
+# (docstring rules the repo does not use and that conflict with its
+# first-line-summary style), pylint and mccabe (complexity and style rules
+# outside the ruff selection) are turned off; pyflakes and pycodestyle stay
+# and overlap ruff's F and E.
 pydocstyle:
+  run: false
+pylint:
+  run: false
+mccabe:
   run: false
