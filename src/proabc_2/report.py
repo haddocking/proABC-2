@@ -322,19 +322,18 @@ def _write_mvsj(jobid, structure, chains, heavy_df, light_df, threshold):
     fmt = "mmcif" if structure.lower().endswith((".cif", ".mmcif")) else "pdb"
     builder = create_builder()
     model = builder.download(url=structure).parse(format=fmt).model_structure()
-    # Anything else in the file (e.g. an antigen) stays grey.
-    model.component(selector="polymer").representation(type="cartoon").color(
-        color="#cfccc7"
-    )
+    # One cartoon of the whole polymer, then recolour sub-selections on it (as
+    # separate overlapping cartoons would z-fight and stay grey). Anything else
+    # in the file, e.g. an antigen, keeps the grey base colour.
+    cartoon = model.component(selector="polymer").representation(type="cartoon")
+    cartoon.color(color="#cfccc7")
     for chain, df, base, active_color in (
         (chains["H"], heavy_df, VIEWER_HEAVY[0], VIEWER_HEAVY[1]),
         (chains["L"], light_df, VIEWER_LIGHT[0], VIEWER_LIGHT[1]),
     ):
         # The whole chain in its light base colour ...
-        model.component(selector=ComponentExpression(auth_asym_id=chain)).representation(
-            type="cartoon"
-        ).color(color=base)
-        # ... and its active residues in the darker shade, as sticks.
+        cartoon.color(color=base, selector=ComponentExpression(auth_asym_id=chain))
+        # ... its active residues in the darker shade, also drawn as sticks.
         selector = [
             ComponentExpression(
                 auth_asym_id=chain,
@@ -345,9 +344,9 @@ def _write_mvsj(jobid, structure, chains, heavy_df, light_df, threshold):
         ]
         if not selector:
             continue
-        comp = model.component(selector=selector)
-        comp.representation(type="cartoon").color(color=active_color)
-        comp.representation(type="ball_and_stick").color(color=active_color)
+        cartoon.color(color=active_color, selector=selector)
+        sticks = model.component(selector=selector)
+        sticks.representation(type="ball_and_stick").color(color=active_color)
     snapshot = builder.get_snapshot(
         key="paratope",
         title="Predicted paratope",
