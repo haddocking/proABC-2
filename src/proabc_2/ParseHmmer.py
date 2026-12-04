@@ -56,10 +56,10 @@ def read_align(file):
                 aligned = aligned + split[1]
 
             # Check if alignment failed'''
-            elif re.match("\#\=GC RF", line):
+            elif re.match(r"\#\=GC RF", line):
                 split = line.split()
                 if re.search(
-                    "\.", split[2]
+                    r"\.", split[2]
                 ):  # Correct alignments do not present any dot in the GC RF line
                     aligned = ""
                     break

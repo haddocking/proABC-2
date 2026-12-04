@@ -285,8 +285,8 @@ def get_germline(jobid, ig_database, chain, germfile):
             write_error(message, jobid)
 
         match = line[11].split("|")
-        species = re.match("\w+", match[2]).group()
-        germ = re.match("IG\wV\d+", match[1]).group()
+        species = re.match(r"\w+", match[2]).group()
+        germ = re.match(r"IG\wV\d+", match[1]).group()
         germ_spec = f"{germ}-{species}"
 
     return germ_spec
@@ -433,7 +433,7 @@ def checkInput(input, jobid):
             line = line.rstrip()
 
             # check if line is a header
-            matchObj = re.match("(>\S+)", line)
+            matchObj = re.match(r"(>\S+)", line)
             if matchObj:
                 head = matchObj.group(1)
                 myheaders.append(head)

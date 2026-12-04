@@ -1,0 +1,8 @@
+---
+# Keep Codacy in line with what the repository enforces with ruff (see
+# .trunk/configs/ruff.toml, select = B, D3, E, F). Prospector's pydocstyle
+# checks are turned off in .prospector.yaml. Tests are excluded here so the
+# pytest `assert` statements are not reported as asserts in non-test code (as
+# the whiscy repository already does).
+exclude_paths:
+  - "tests/**"

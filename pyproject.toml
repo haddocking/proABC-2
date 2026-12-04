@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "proabc-2"
-version = "0.1.2"
+version = "1.0.0"
 description = "Predicts the antibody residues that will make contact with the antigen and the type of interaction using a Convolutional Neural Network."
 license = "Apache-2.0"
 authors = ["BonvinLab <bonvinlab.support@uu.nl>"]
@@ -9,18 +9,17 @@ classifiers = [
   "Development Status :: 5 - Production/Stable",
   "License :: OSI Approved :: Apache Software License",
   "Operating System :: Unix",
-  "Programming Language :: Python :: 3.7",
+  "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Bio-Informatics",
   "Intended Audience :: Science/Research",
 ]
 
 [tool.poetry.dependencies]
-python = "3.7.*"
-tensorflow = "1.14.0"
-biopython = "1.74"
-pandas = "^0.25"
-numpy = "^1.17"
-protobuf = "<=3.20.1"
+python = ">=3.10,<3.14"
+biopython = ">=1.84"
+pandas = ">=2.0,<3"
+numpy = ">=1.26"
+molviewspec = ">=1.8"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^7.4.4"

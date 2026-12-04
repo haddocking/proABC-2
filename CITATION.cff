@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the article below."
+title: proABC-2
+abstract: >-
+  Prediction of antibody paratope residues and the type of interaction they
+  make with the antigen, using a convolutional neural network.
+license: Apache-2.0
+repository-code: "https://github.com/haddocking/proABC-2"
+authors:
+  - given-names: Francesco
+    family-names: Ambrosetti
+  - given-names: Tobias H.
+    family-names: Olsen
+  - given-names: Pier Paolo
+    family-names: Olimpieri
+  - given-names: Brian
+    family-names: Jiménez-García
+  - given-names: Edoardo
+    family-names: Milanetti
+  - given-names: Paolo
+    family-names: Marcatili
+  - given-names: Alexandre M. J. J.
+    family-names: Bonvin
+    affiliation: Utrecht University
+    orcid: "https://orcid.org/0000-0001-7369-1322"
+preferred-citation:
+  type: article
+  title: >-
+    proABC-2: PRediction Of AntiBody Contacts v2 and its application to
+    information-driven docking
+  authors:
+    - given-names: Francesco
+      family-names: Ambrosetti
+    - given-names: Tobias H.
+      family-names: Olsen
+    - given-names: Pier Paolo
+      family-names: Olimpieri
+    - given-names: Brian
+      family-names: Jiménez-García
+    - given-names: Edoardo
+      family-names: Milanetti
+    - given-names: Paolo
+      family-names: Marcatili
+    - given-names: Alexandre M. J. J.
+      family-names: Bonvin
+  journal: Bioinformatics
+  volume: 36
+  issue: 22-23
+  start: 5465
+  end: 5467
+  year: 2020
+  doi: 10.1093/bioinformatics/btaa644
