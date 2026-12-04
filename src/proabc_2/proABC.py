@@ -260,15 +260,12 @@ def prediction(input_path, heavy_fasta_file, light_fasta_file):
         # Model
         log.write("Initializing model and making predictions\n")
 
-        # Define model parameters
         output_names = ["pt", "hb", "hy"]  # type of interaction predicted
         split = len(output_names)
-        tot = len(seq_data[0] * split)  # 297 [len H chain + len L chain] * split
-        hps = {"N_BATCH": 50, "y_out": tot}
 
         # Prediction
         model_path = os.path.join(base_dir, "data", "proABC_v2")
-        y_pred = cn.predict(tot, hps, model_path, x_data)
+        y_pred = cn.predict(model_path, x_data)
 
         log.write("Creating output file\n")
 

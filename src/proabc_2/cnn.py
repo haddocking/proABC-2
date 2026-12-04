@@ -1,15 +1,5 @@
-import os
-import warnings
-
 import numpy as np
 import pandas as pd
-
-warnings.filterwarnings("ignore")
-os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
-import tensorflow as tf
-from tensorflow.keras import Model
-from tensorflow.keras import backend as K
-from tensorflow.keras.layers import Conv1D, Dense, Dropout, Flatten, MaxPooling1D
 
 """Data processing"""
 
@@ -250,95 +240,47 @@ def give_score(a_array, score_dic, add_position=0):
 """Model"""
 
 
-def create_proABC_v2(hps):
-    """Creates the model 'proABC_v2' and initializes it."""
-
-    class proABC_v2(Model):
-        def __init__(self, hps):
-            super(proABC_v2, self).__init__()
-            self.conv11 = Conv1D(filters=32, kernel_size=3, strides=1, activation="elu")
-            self.maxpool11 = MaxPooling1D(pool_size=10, strides=3)
-            self.dropout11 = Dropout(0.15)
-
-            self.conv12 = Conv1D(filters=32, kernel_size=3, strides=1, activation="elu")
-            self.maxpool12 = MaxPooling1D(pool_size=10, strides=3)
-            self.dropout12 = Dropout(0.15)
-
-            self.conv2 = Conv1D(64, 3, 1, activation="elu")
-            self.maxpool2 = MaxPooling1D(pool_size=6, strides=3)
-            self.dropout2 = Dropout(0.15)
-            self.flatten = Flatten()
-            self.d1 = Dense(512, activation="elu")
-            self.dropout3 = Dropout(0.1)
-            self.d2 = Dense(hps["y_out"], activation="sigmoid")
-
-        def call(self, x):
-            x1, x2 = x
-            x11, x12 = x1[:, :153], x1[:, 153:]
-
-            x11 = self.dropout11(self.maxpool11(self.conv11(x11)))
-            x12 = self.dropout12(self.maxpool12(self.conv12(x12)))
-            x1 = tf.concat([x11, x12], 1)  # either dimension 1 or 2
-            x1 = self.dropout2(self.maxpool2(self.conv2(x1)))
-
-            x1 = self.flatten(x1)
-            x1 = tf.concat([x1, x2], 1)
-            x1 = self.dropout3(self.d1(x1))
-            return self.d2(x1)
-
-    model = proABC_v2(hps)
-    model.compile(loss=[focal_loss()], metrics=["accuracy"], optimizer="sgd")
-
-    return model
+def elu(x):
+    return np.where(x > 0, x, np.expm1(np.minimum(x, 0)))
 
 
-def focal_loss(gamma=4, alpha=0.2, mask_val=-1):
-    """Loss function that takes into account a low positive to negative ratio.
+def sigmoid(x):
+    return 1 / (1 + np.exp(-x))
 
-    Written by Martin Closter Jespersen.
+
+def conv1d(x, kernel, bias):
+    """Conv1D with stride 1 and 'valid' padding, x: (batch, steps, channels)"""
+    k = kernel.shape[0]
+    steps = x.shape[1] - k + 1
+    windows = np.stack([x[:, i : i + steps] for i in range(k)], axis=2)
+    return np.einsum("bski,kio->bso", windows, kernel) + bias
+
+
+def maxpool1d(x, pool_size, strides):
+    """MaxPooling1D with 'valid' padding"""
+    steps = (x.shape[1] - pool_size) // strides + 1
+    return np.stack(
+        [x[:, i * strides : i * strides + pool_size].max(axis=1) for i in range(steps)],
+        axis=1,
+    )
+
+
+def predict(model_name, x_data):
+    """Make the predictions of the trained proABC-2 network.
+
+    This is the forward pass of the TensorFlow model proABC-2 was trained
+    with (dropout does nothing at inference); the weights come from
+    scripts/convert_checkpoint.py.
     """
+    w = np.load(model_name + ".npz")
+    x1, x2 = x_data
+    x11, x12 = x1[:, :153], x1[:, 153:]
 
-    def focal_loss_fixed(y_true, y_pred):
-        y_mask = tf.cast(
-            tf.where(
-                tf.not_equal(y_true, mask_val),
-                tf.ones_like(y_true),
-                tf.zeros_like(y_true),
-            ),
-            tf.bool,
-        )
-        y_true = tf.boolean_mask(y_true, y_mask)
-        y_pred = tf.boolean_mask(y_pred, y_mask)
-        y_pred = tf.clip_by_value(
-            y_pred, tf.keras.backend.epsilon(), 1 - tf.keras.backend.epsilon()
-        )
-        pt_1 = tf.where(tf.equal(y_true, 1), y_pred, tf.ones_like(y_pred))
-        pt_0 = tf.where(tf.equal(y_true, 0), y_pred, tf.zeros_like(y_pred))
-        loss = -K.sum(alpha * K.pow(1.0 - pt_1, gamma) * K.log(pt_1)) - K.sum(
-            (1 - alpha) * K.pow(pt_0, gamma) * K.log(1.0 - pt_0)
-        )
-        return loss / tf.reduce_sum(y_true)
-        # return loss
+    x11 = maxpool1d(elu(conv1d(x11, w["conv11_kernel"], w["conv11_bias"])), 10, 3)
+    x12 = maxpool1d(elu(conv1d(x12, w["conv12_kernel"], w["conv12_bias"])), 10, 3)
+    x1 = np.concatenate([x11, x12], axis=1)
+    x1 = maxpool1d(elu(conv1d(x1, w["conv2_kernel"], w["conv2_bias"])), 6, 3)
 
-    return focal_loss_fixed
-
-
-def predict(out, hps, model_name, x_data):
-    """Initialize the model with the correct weights and make the predictions"""
-
-    # Create a vector of 0s in order to initialize the model
-    # The out of the model is a numpy array of length 297 * (number of predicted interactions)
-    y_target = np.zeros((1, out), dtype=int)
-    tf.keras.backend.clear_session()
-    proABC_model = create_proABC_v2(hps)
-
-    #  Initialize the model with random weights
-    proABC_model.fit(x_data, y_target, epochs=1, verbose=0)
-
-    # Load in the correct weights from a trained model
-    proABC_model.load_weights(model_name)
-
-    # Make predictions
-    y_pred = proABC_model.predict(x_data)
-
-    return y_pred
+    x1 = np.concatenate([x1.reshape(x1.shape[0], -1), x2], axis=1)
+    x1 = elu(x1 @ w["d1_kernel"] + w["d1_bias"])
+    return sigmoid(x1 @ w["d2_kernel"] + w["d2_bias"])

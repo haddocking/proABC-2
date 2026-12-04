@@ -67,3 +67,31 @@ def setup_environment(tmp_path):
 def test_features(setup_environment):
     golden_feat, feat = setup_environment
     assert filecmp.cmp(golden_feat, feat), "Features files are different"
+
+
+@pytest.fixture
+def prediction_dir(tmp_path):
+    """Run the full prediction on the golden example and return its folder.
+
+    This needs HMMER and IGBLAST, so it only runs inside the Docker test
+    image (where the THIRD-PARTY tools and their env vars are set up).
+    """
+    golden = Path(__file__).parent / "golden_data"
+    work = tmp_path / "pred"
+    work.mkdir()
+    shutil.copy(golden / "heavy.fasta", work / "heavy.fasta")
+    shutil.copy(golden / "light.fasta", work / "light.fasta")
+    pr.prediction(str(work), "heavy.fasta", "light.fasta")
+    return work, golden / "pred"
+
+
+@pytest.mark.parametrize("chain", ["heavy", "light"])
+def test_prediction(prediction_dir, chain):
+    """The NumPy prediction reproduces the golden output of the TensorFlow
+    model (the probabilities are stored rounded to 2 decimals)."""
+    import pandas as pd
+
+    work, golden = prediction_dir
+    got = pd.read_csv(work / f"{chain}-pred.csv", index_col=0)
+    expected = pd.read_csv(golden / f"{chain}-pred.csv", index_col=0)
+    pd.testing.assert_frame_equal(got, expected)

@@ -1,44 +1,29 @@
 #==============================================================================================
-FROM python:3.7 AS build
+FROM python:3.12-slim-bookworm AS build
 
-#------------------------------------------------------------------
-# ProABC-2 uses uses stderr to check for errors for virtualization,
-# some errors are printed to stderr and then proabc-2 fails.
-# This is a workaround to avoid this.
-ENV KMP_AFFINITY=noverbose
-#------------------------------------------------------------------
-
-# Install dependencies
+# Install HMMER and the tools to fetch IGBLAST
 RUN apt-get update && \
   apt-get install -y --no-install-recommends \
-  build-essential \
-  &&  \
+  ca-certificates \
+  curl \
+  hmmer \
+  && \
   apt-get clean && rm -rf /var/lib/apt/lists/*
+
+ENV HMMER_PATH=/usr/bin
 
 #------------------------------------------------------------------
 # Install IGBLAST
+ARG IGBLAST_VERSION=1.14.0
 WORKDIR /opt/software
-RUN wget ftp://ftp.ncbi.nih.gov/blast/executables/igblast/release/1.14.0/ncbi-igblast-1.14.0-x64-linux.tar.gz && \
-  tar -xvf ncbi-igblast-1.14.0-x64-linux.tar.gz
+RUN curl -fsSL https://ftp.ncbi.nih.gov/blast/executables/igblast/release/${IGBLAST_VERSION}/ncbi-igblast-${IGBLAST_VERSION}-x64-linux.tar.gz \
+  | tar -xz
 
-ENV IGBLAST_PATH=/opt/software/ncbi-igblast-1.14.0/bin
-ENV IGDATA=/opt/software/ncbi-igblast-1.14.0
-
-# Install HMMER
-WORKDIR /opt/software
-RUN wget http://eddylab.org/software/hmmer/hmmer.tar.gz && \
-  tar zxf hmmer.tar.gz
-WORKDIR /opt/software/hmmer-3.4
-
-RUN ./configure --prefix=`pwd` && \
-  make && \
-  # make check && \
-  make install && \
-  (cd easel; make install)
-ENV HMMER_PATH=/opt/software/hmmer-3.4/bin
+ENV IGBLAST_PATH=/opt/software/ncbi-igblast-${IGBLAST_VERSION}/bin
+ENV IGDATA=/opt/software/ncbi-igblast-${IGBLAST_VERSION}
 
 # Install Poetry
-RUN pip install --no-cache-dir poetry==1.5.1 \
+RUN pip install --no-cache-dir poetry==2.1.3 \
   && poetry config virtualenvs.create false
 
 #------------------------------------------------------------------
@@ -64,4 +49,3 @@ RUN poetry install
 ENTRYPOINT [""]
 
 #==============================================================================================
-

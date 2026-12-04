@@ -28,7 +28,7 @@ docker pull ghcr.io/haddocking/proabc-2:latest
 
 > proABC-2 has some [third-party](THIRD_PARTY.md) dependencies that must be installed before running the software.
 
-proABC-2 is available on PyPI and can be installed using pip using Python3.7:
+proABC-2 is available on PyPI and can be installed using pip (Python 3.10 to 3.13):
 
 ```text
 pip install proabc-2
