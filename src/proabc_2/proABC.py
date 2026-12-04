@@ -344,9 +344,19 @@ def prediction(
         out_h_ng.to_csv(path_or_buf=os.path.join(jobid, "heavy-pred.csv"))  # chain H
         out_l_ng.to_csv(path_or_buf=os.path.join(jobid, "light-pred.csv"))  # chain L
 
-        # HTML report
+        # HTML report, with the 3D viewer when a structure was given
         log.write("Writing report\n")
-        rp.write_report(jobid, out_h_ng, out_l_ng, threshold)
+        if pdb_seqs:
+            rp.write_report(
+                jobid,
+                out_h_ng,
+                out_l_ng,
+                threshold,
+                structure=os.path.basename(structure),
+                chains={"H": heavy_chain, "L": light_chain},
+            )
+        else:
+            rp.write_report(jobid, out_h_ng, out_l_ng, threshold)
 
         # Close log file
         log.write("Job completed\n")

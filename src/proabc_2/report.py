@@ -1,15 +1,25 @@
-"""Self-contained HTML report of a proABC-2 prediction.
+"""HTML report of a proABC-2 prediction.
 
 The report has, for the heavy and the light chain, a plot of the three
 predicted probabilities along the sequence, the residues predicted to be in
-the paratope as a HADDOCK active-residue list, and the full table. It embeds
-everything (no external scripts or styles), so the file can be opened on its
-own or served from the job directory.
+the paratope as a HADDOCK active-residue list, and the full table. When a
+structure was given, it also shows a Mol* 3D viewer of the predicted residues,
+loading its state from state.mvsj next to the report (so that part, like the
+viewer script, needs the directory to be served, not opened from disk).
+Without a structure the report embeds everything and opens on its own.
 """
 
 import os
+import re
 from html import escape
 from string import Template
+
+# Mol* mvs-stories bundle used for the 3D viewer (loaded from a CDN).
+MOLSTAR_VERSION = "5.13.1"
+
+# 3D-viewer colours per chain: (whole-chain cartoon, active residues).
+VIEWER_HEAVY = ("#9ecae1", "#08519c")  # blue family
+VIEWER_LIGHT = ("#fdd0a2", "#d94801")  # orange family
 
 # Colours of the three predicted interaction types.
 COLORS = {"pt": "#4393c3", "hb": "#5aae61", "hy": "#e08214"}
@@ -25,7 +35,7 @@ TEMPLATE = Template("""\
 <head>
 <meta charset="utf-8">
 <title>proABC-2 Report</title>
-<style>
+${head_extra}<style>
   body { margin: 0; font-family: sans-serif; color: #222; }
   header, section { padding: 0 1rem; }
   h2 { margin: 1rem 0 0.25rem; }
@@ -42,6 +52,10 @@ TEMPLATE = Template("""\
   pre { white-space: pre-wrap; background: #f6f5f3; padding: 0.5rem;
         border: 1px solid #ddd; }
   svg .hit:hover { fill: rgba(0, 0, 0, 0.05); }
+  #viewer { position: relative; width: 100%; height: 480px;
+            overflow: hidden; border: 1px solid #ddd; }
+  #viewer mvs-stories-viewer { position: absolute; inset: 0; display: block; }
+  #file-hint { background: #fff3cd; padding: 0.5rem; }
   .cols { display: flex; gap: 1.5rem; flex-wrap: wrap; }
   .cols > div { flex: 1 1 320px; min-width: 0; }
   #tip { position: fixed; z-index: 10; pointer-events: none; display: none;
@@ -61,7 +75,7 @@ TEMPLATE = Template("""\
 (<b>hy</b>). Residues with <b>pt&nbsp;&ge;&nbsp;${threshold}</b> are highlighted
 and listed as HADDOCK active residues.</p>
 </header>
-${chains}<section>
+${viewer}${chains}<section>
 <p style="color:#666;font-size:0.85rem">proABC-2 predicts antibody paratope
 residues; it does not predict the antigen epitope. Relate the predictions to
 what you already know about the complex before using them for docking.</p>
@@ -83,6 +97,15 @@ what you already know about the complex before using them for docking.</p>
       tip.style.display = 'none';
     });
   });
+})();
+// Load the 3D viewer state, when the report has a viewer and is served.
+(function () {
+  if (!document.querySelector('mvs-stories-viewer')) return;
+  if (location.protocol === 'file:') {
+    document.getElementById('file-hint').hidden = false;
+  } else {
+    mvsStories.loadFromURL('state.mvsj', { format: 'mvsj' });
+  }
 })();
 // Sort a table by a column on a click on its header, again to reverse.
 document.querySelectorAll('table.sortable th').forEach(function (th) {
@@ -267,7 +290,83 @@ def _two_columns(heavy_html, light_html):
     )
 
 
-def write_report(jobid, heavy_df, light_df, threshold):
+def _active_residues(df, threshold):
+    """The (auth_seq_id, insertion code) of the active residues that have a
+    PDB number, for the 3D viewer selection."""
+    residues = []
+    for _, r in df.iterrows():
+        if r["pt"] < threshold or r["PDB_resid"] == "":
+            continue
+        m = re.match(r"(-?\d+)([A-Za-z]?)$", str(r["PDB_resid"]))
+        if m:
+            residues.append((int(m.group(1)), m.group(2)))
+    return residues
+
+
+def _write_mvsj(jobid, structure, chains, heavy_df, light_df, threshold):
+    """Write state.mvsj: the structure as grey cartoon with the active
+    residues of each chain highlighted."""
+    import warnings
+
+    with warnings.catch_warnings():
+        # molviewspec passes a deprecated keyword to pydantic's Field.
+        warnings.filterwarnings("ignore", "Using extra keyword arguments on `Field`")
+        from molviewspec import (
+            MVSJ,
+            ComponentExpression,
+            GlobalMetadata,
+            States,
+            create_builder,
+        )
+
+    fmt = "mmcif" if structure.lower().endswith((".cif", ".mmcif")) else "pdb"
+    builder = create_builder()
+    model = builder.download(url=structure).parse(format=fmt).model_structure()
+    # Anything else in the file (e.g. an antigen) stays grey.
+    model.component(selector="polymer").representation(type="cartoon").color(
+        color="#cfccc7"
+    )
+    for chain, df, base, active_color in (
+        (chains["H"], heavy_df, VIEWER_HEAVY[0], VIEWER_HEAVY[1]),
+        (chains["L"], light_df, VIEWER_LIGHT[0], VIEWER_LIGHT[1]),
+    ):
+        # The whole chain in its light base colour ...
+        model.component(selector=ComponentExpression(auth_asym_id=chain)).representation(
+            type="cartoon"
+        ).color(color=base)
+        # ... and its active residues in the darker shade, as sticks.
+        selector = [
+            ComponentExpression(
+                auth_asym_id=chain,
+                auth_seq_id=seqid,
+                **({"pdbx_PDB_ins_code": ic} if ic else {}),
+            )
+            for seqid, ic in _active_residues(df, threshold)
+        ]
+        if not selector:
+            continue
+        comp = model.component(selector=selector)
+        comp.representation(type="cartoon").color(color=active_color)
+        comp.representation(type="ball_and_stick").color(color=active_color)
+    snapshot = builder.get_snapshot(
+        key="paratope",
+        title="Predicted paratope",
+        description=(
+            f"Active residues (pt ≥ {threshold:g}) of the heavy chain in blue "
+            "and the light chain in orange, as sticks."
+        ),
+    )
+    state = MVSJ(
+        data=States(
+            snapshots=[snapshot],
+            metadata=GlobalMetadata(description="proABC-2 prediction"),
+        )
+    )
+    with open(os.path.join(jobid, "state.mvsj"), "w") as f:
+        f.write(state.dumps())
+
+
+def write_report(jobid, heavy_df, light_df, threshold, structure=None, chains=None):
     """Write report.html for the heavy and light predictions in `jobid`."""
     # The two plots are stacked (one sequence position scale), while the active
     # lists and the tables are laid out in two columns.
@@ -286,7 +385,40 @@ def write_report(jobid, heavy_df, light_df, threshold):
         f"{_two_columns(_table(heavy_df, threshold), _table(light_df, threshold))}"
         f"</section>"
     )
-    chains = plots + active + tables
-    html = TEMPLATE.substitute(threshold=f"{threshold:g}", chains=chains)
+    body = plots + active + tables
+
+    head_extra, viewer = "", ""
+    if structure is not None and chains is not None:
+        _write_mvsj(jobid, structure, chains, heavy_df, light_df, threshold)
+        head_extra = (
+            f'<script src="https://cdn.jsdelivr.net/npm/molstar@{MOLSTAR_VERSION}'
+            f'/build/mvs-stories/mvs-stories.js"></script>\n'
+            f'<link rel="stylesheet" type="text/css" '
+            f'href="https://cdn.jsdelivr.net/npm/molstar@{MOLSTAR_VERSION}'
+            f'/build/mvs-stories/mvs-stories.css">\n'
+        )
+        viewer = (
+            "<section><h3>3D viewer</h3>"
+            "<p>The predicted active residues (pt &ge; "
+            f"{threshold:g}) shown as sticks: "
+            f'<span class="swatch" style="background:{VIEWER_HEAVY[1]}"></span>'
+            "heavy chain and "
+            f'<span class="swatch" style="background:{VIEWER_LIGHT[1]}"></span>'
+            "light chain, on the heavy "
+            f'(<span class="swatch" style="background:{VIEWER_HEAVY[0]}"></span>) '
+            "and light "
+            f'(<span class="swatch" style="background:{VIEWER_LIGHT[0]}"></span>) '
+            "cartoon.</p>"
+            '<p id="file-hint" hidden>The browser does not let a page opened '
+            "from disk load the viewer data. Serve this directory with "
+            "<code>python -m http.server</code> and open the report through "
+            "<code>http://localhost:8000/report.html</code>.</p>"
+            '<div id="viewer"><mvs-stories-viewer></mvs-stories-viewer></div>'
+            "</section>"
+        )
+
+    html = TEMPLATE.substitute(
+        threshold=f"{threshold:g}", chains=body, head_extra=head_extra, viewer=viewer
+    )
     with open(os.path.join(jobid, "report.html"), "w") as f:
         f.write(html)

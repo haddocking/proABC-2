@@ -115,3 +115,35 @@ def test_report(tmp_path):
     assert "cdn" not in html.lower() and "<script src" not in html  # self-contained
     assert 'class="hit"' in html and "<title>" in html  # hover tooltips
     assert "data-dir=asc" in html  # sortable-column arrows
+
+
+def test_report_viewer(tmp_path):
+    """With a structure, the report adds the Mol* viewer and writes the state
+    that highlights the active residues by their PDB numbering."""
+    import pandas as pd
+
+    import proabc_2.report as rp
+
+    def frame(resids):
+        n = len(resids)
+        return pd.DataFrame(
+            {
+                "Chothia": list(range(1, n + 1)),
+                "Sequence": list("ACDEFG"[:n]),
+                "pt": [0.9, 0.1, 0.9, 0.1, 0.9, 0.1][:n],
+                "hb": [0.1] * n,
+                "hy": [0.1] * n,
+                "PDB_resid": resids,
+            }
+        )
+
+    heavy = frame(["100", "100A", "101", "102", "103", "104"])
+    light = frame(["1", "2", "3"])
+    rp.write_report(
+        str(tmp_path), heavy, light, 0.5, structure="ab.pdb", chains={"H": "H", "L": "L"}
+    )
+
+    html = (tmp_path / "report.html").read_text()
+    assert "mvs-stories-viewer" in html and "molstar@" in html
+    state = (tmp_path / "state.mvsj").read_text()
+    assert "100" in state and "ab.pdb" in state  # the active residues and structure
