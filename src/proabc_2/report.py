@@ -37,13 +37,15 @@ TEMPLATE = Template("""\
   table { border-collapse: collapse; margin: 0.5rem 0 1rem; font-size: 0.9rem; }
   th, td { border: 1px solid #a0a0a0; padding: 3px 8px; text-align: right; }
   td.seq { text-align: center; font-family: monospace; }
-  tr.active { background: #fde7d0; }
+  tr.active { background: #d8f0d2; }
   tr.active td { font-weight: bold; }
   pre { white-space: pre-wrap; background: #f6f5f3; padding: 0.5rem;
         border: 1px solid #ddd; }
+  svg .hit:hover { fill: rgba(0, 0, 0, 0.05); }
   table.sortable th { cursor: pointer; }
-  table.sortable th[data-dir=asc]::after { content: " \\25B2"; }
-  table.sortable th[data-dir=desc]::after { content: " \\25BC"; }
+  table.sortable th::after { content: " \\2195"; color: #bbb; }
+  table.sortable th[data-dir=asc]::after { content: " \\25B2"; color: #333; }
+  table.sortable th[data-dir=desc]::after { content: " \\25BC"; color: #333; }
 </style>
 </head>
 <body>
@@ -137,13 +139,36 @@ def _plot(df, threshold):
         f'<text x="{left}" y="{height - 4}" font-size="10" fill="#666">'
         f'Chothia position</text>'
     )
-    # one polyline per interaction type
+    # one polyline per interaction type, with a marker at each point
     for col in ("pt", "hb", "hy"):
         values = list(df[col])
         points = " ".join(f"{x(i):.1f},{y(v):.2f}" for i, v in enumerate(values))
         parts.append(
             f'<polyline fill="none" stroke="{COLORS[col]}" stroke-width="1.5" '
             f'points="{points}"/>'
+        )
+        for i, v in enumerate(values):
+            parts.append(
+                f'<circle cx="{x(i):.1f}" cy="{y(v):.2f}" r="1.8" '
+                f'fill="{COLORS[col]}"/>'
+            )
+    # A full-height band per residue carries the hover tooltip (residue
+    # number, amino acid and the three probabilities), so it is easy to hit.
+    seqs = list(df["Sequence"])
+    pdb = list(df["PDB_resid"]) if "PDB_resid" in df.columns else None
+    for i in range(n):
+        r = df.iloc[i]
+        resid = str(chothia[i])
+        if pdb and pdb[i] != "":
+            resid += f" (PDB {pdb[i]})"
+        tip = (
+            f"{resid}  {seqs[i]}\npt {r['pt']:.2f}  hb {r['hb']:.2f}  "
+            f"hy {r['hy']:.2f}"
+        )
+        parts.append(
+            f'<rect class="hit" x="{x(i) - step / 2:.1f}" y="{top}" '
+            f'width="{step}" height="{plot_h}" fill="transparent">'
+            f"<title>{escape(tip)}</title></rect>"
         )
     parts.append("</svg>")
     return "".join(parts)

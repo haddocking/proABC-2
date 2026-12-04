@@ -113,3 +113,5 @@ def test_report(tmp_path):
     assert html.count("<polyline") == 6  # pt/hb/hy for two chains
     assert 'class="active"' in html  # some residues are above 0.3
     assert "cdn" not in html.lower() and "<script src" not in html  # self-contained
+    assert 'class="hit"' in html and "<title>" in html  # hover tooltips
+    assert "data-dir=asc" in html  # sortable-column arrows
