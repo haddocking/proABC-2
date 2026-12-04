@@ -95,3 +95,21 @@ def test_prediction(prediction_dir, chain):
     got = pd.read_csv(work / f"{chain}-pred.csv", index_col=0)
     expected = pd.read_csv(golden / f"{chain}-pred.csv", index_col=0)
     pd.testing.assert_frame_equal(got, expected)
+
+
+def test_report(tmp_path):
+    """write_report builds a self-contained report.html with a plot per chain
+    and the residues above the threshold listed as active."""
+    import pandas as pd
+
+    import proabc_2.report as rp
+
+    golden = Path(__file__).parent / "golden_data" / "pred"
+    heavy = pd.read_csv(golden / "heavy-pred.csv", index_col=0)
+    light = pd.read_csv(golden / "light-pred.csv", index_col=0)
+    rp.write_report(str(tmp_path), heavy, light, threshold=0.3)
+
+    html = (tmp_path / "report.html").read_text()
+    assert html.count("<polyline") == 6  # pt/hb/hy for two chains
+    assert 'class="active"' in html  # some residues are above 0.3
+    assert "cdn" not in html.lower() and "<script src" not in html  # self-contained

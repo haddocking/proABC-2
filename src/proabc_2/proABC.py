@@ -18,6 +18,7 @@ import pandas as pd
 import proabc_2.cnn as cn
 import proabc_2.jobinput as ji
 import proabc_2.numbering as nb
+import proabc_2.report as rp
 
 __author__ = [
     "Francesco Ambrosetti",
@@ -205,7 +206,7 @@ def reAln_H3(h_pred, h_seq, chothia):
     return re_aligned_pred
 
 
-def prediction(input_path, heavy_fasta_file, light_fasta_file):
+def prediction(input_path, heavy_fasta_file, light_fasta_file, threshold=0.5):
     """Make the proABC 2 prediction"""
     try:
         # input folder
@@ -313,6 +314,10 @@ def prediction(input_path, heavy_fasta_file, light_fasta_file):
         # write final csv file
         out_l_ng.to_csv(path_or_buf=os.path.join(jobid, "light-pred.csv"))  # chain L
 
+        # HTML report
+        log.write("Writing report\n")
+        rp.write_report(jobid, out_h_ng, out_l_ng, threshold)
+
         # Close log file
         log.write("Job completed\n")
         log.close()
@@ -340,11 +345,18 @@ def main():
     parser.add_argument(
         "light", help="Name of the fasta file containing the light chain"
     )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=0.5,
+        help="pt probability at or above which a residue is reported as a "
+        "HADDOCK active residue in report.html (default: 0.5)",
+    )
 
     args = parser.parse_args()
 
     # Make the prediction
-    prediction(args.folder, args.heavy, args.light)
+    prediction(args.folder, args.heavy, args.light, args.threshold)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,204 @@
+"""Self-contained HTML report of a proABC-2 prediction.
+
+The report has, for the heavy and the light chain, a plot of the three
+predicted probabilities along the sequence, the residues predicted to be in
+the paratope as a HADDOCK active-residue list, and the full table. It embeds
+everything (no external scripts or styles), so the file can be opened on its
+own or served from the job directory.
+"""
+
+import os
+from html import escape
+from string import Template
+
+# Colours of the three predicted interaction types.
+COLORS = {"pt": "#4393c3", "hb": "#5aae61", "hy": "#e08214"}
+LABELS = {
+    "pt": "pt (any contact)",
+    "hb": "hb (hydrogen bond)",
+    "hy": "hy (hydrophobic)",
+}
+
+TEMPLATE = Template("""\
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>proABC-2 Report</title>
+<style>
+  body { margin: 0; font-family: sans-serif; color: #222; }
+  header, section { padding: 0 1rem; }
+  h2 { margin: 1rem 0 0.25rem; }
+  h3 { margin: 1.5rem 0 0.5rem; }
+  svg { max-width: 100%; height: auto; border: 1px solid #ddd; }
+  .legend span { margin-right: 1rem; font-size: 0.9rem; white-space: nowrap; }
+  .swatch { display: inline-block; width: 0.8rem; height: 0.8rem;
+            vertical-align: middle; margin-right: 0.3rem; border-radius: 2px; }
+  table { border-collapse: collapse; margin: 0.5rem 0 1rem; font-size: 0.9rem; }
+  th, td { border: 1px solid #a0a0a0; padding: 3px 8px; text-align: right; }
+  td.seq { text-align: center; font-family: monospace; }
+  tr.active { background: #fde7d0; }
+  tr.active td { font-weight: bold; }
+  pre { white-space: pre-wrap; background: #f6f5f3; padding: 0.5rem;
+        border: 1px solid #ddd; }
+  table.sortable th { cursor: pointer; }
+  table.sortable th[data-dir=asc]::after { content: " \\25B2"; }
+  table.sortable th[data-dir=desc]::after { content: " \\25BC"; }
+</style>
+</head>
+<body>
+<header>
+<h2>proABC-2 Report</h2>
+<p>Predicted probability that each antibody residue contacts the antigen
+(<b>pt</b>), through a hydrogen bond (<b>hb</b>) or a hydrophobic interaction
+(<b>hy</b>). Residues with <b>pt&nbsp;&ge;&nbsp;${threshold}</b> are highlighted
+and listed as HADDOCK active residues.</p>
+</header>
+${chains}<section>
+<p style="color:#666;font-size:0.85rem">proABC-2 predicts antibody paratope
+residues; it does not predict the antigen epitope. Relate the predictions to
+what you already know about the complex before using them for docking.</p>
+</section>
+<script>
+// Sort a table by a column on a click on its header, again to reverse.
+document.querySelectorAll('table.sortable th').forEach(function (th) {
+  th.title = 'Click to sort';
+  th.addEventListener('click', function () {
+    var table = th.closest('table');
+    var body = table.tBodies[0];
+    var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+    var asc = th.dataset.dir !== 'asc';
+    Array.prototype.forEach.call(table.tHead.rows[0].cells, function (c) {
+      delete c.dataset.dir;
+    });
+    th.dataset.dir = asc ? 'asc' : 'desc';
+    var rows = Array.prototype.slice.call(body.rows);
+    rows.sort(function (a, b) {
+      var x = a.cells[idx].textContent, y = b.cells[idx].textContent;
+      var nx = parseFloat(x), ny = parseFloat(y);
+      if (!isNaN(nx) && !isNaN(ny)) { x = nx; y = ny; }
+      return (x < y ? -1 : x > y ? 1 : 0) * (asc ? 1 : -1);
+    });
+    rows.forEach(function (r) { body.appendChild(r); });
+  });
+});
+</script>
+</body>
+</html>
+""")
+
+
+def _plot(df, threshold):
+    """An inline-SVG plot of pt/hb/hy along the sequence of one chain."""
+    n = len(df)
+    left, right, top, bottom = 40, 10, 10, 40
+    step = max(6, min(16, 1000 // max(n, 1)))
+    width = left + right + step * max(n - 1, 1)
+    height = 220
+    plot_h = height - top - bottom
+
+    def x(i):
+        return left + step * i
+
+    def y(v):
+        return top + plot_h * (1 - v)
+
+    parts = [
+        f'<svg viewBox="0 0 {width} {height}" '
+        f'xmlns="http://www.w3.org/2000/svg" role="img">'
+    ]
+    # y grid and labels
+    for v in (0.0, 0.25, 0.5, 0.75, 1.0):
+        yy = y(v)
+        parts.append(
+            f'<line x1="{left}" y1="{yy:.1f}" x2="{width - right}" y2="{yy:.1f}" '
+            f'stroke="#eee"/>'
+        )
+        parts.append(
+            f'<text x="{left - 5}" y="{yy + 3:.1f}" text-anchor="end" '
+            f'font-size="10" fill="#666">{v:g}</text>'
+        )
+    # threshold line
+    yt = y(threshold)
+    parts.append(
+        f'<line x1="{left}" y1="{yt:.1f}" x2="{width - right}" y2="{yt:.1f}" '
+        f'stroke="#999" stroke-dasharray="4 3"/>'
+    )
+    # x ticks: every ~10 residues, by Chothia label
+    tick = max(1, n // 12)
+    chothia = list(df["Chothia"])
+    for i in range(0, n, tick):
+        xx = x(i)
+        parts.append(
+            f'<text x="{xx:.1f}" y="{height - bottom + 14}" text-anchor="middle" '
+            f'font-size="9" fill="#666">{escape(str(chothia[i]))}</text>'
+        )
+    parts.append(
+        f'<text x="{left}" y="{height - 4}" font-size="10" fill="#666">'
+        f'Chothia position</text>'
+    )
+    # one polyline per interaction type
+    for col in ("pt", "hb", "hy"):
+        values = list(df[col])
+        points = " ".join(f"{x(i):.1f},{y(v):.2f}" for i, v in enumerate(values))
+        parts.append(
+            f'<polyline fill="none" stroke="{COLORS[col]}" stroke-width="1.5" '
+            f'points="{points}"/>'
+        )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _legend():
+    spans = "".join(
+        f'<span><span class="swatch" style="background:{COLORS[c]}"></span>'
+        f"{escape(LABELS[c])}</span>"
+        for c in ("pt", "hb", "hy")
+    )
+    return f'<p class="legend">{spans}</p>'
+
+
+def _active_list(df, threshold):
+    """The Chothia residues with pt >= threshold, as a HADDOCK active list."""
+    active = [str(r["Chothia"]) for _, r in df.iterrows() if r["pt"] >= threshold]
+    if not active:
+        return "<p>No residue reaches the threshold.</p>"
+    return f"<pre>{escape(', '.join(active))}</pre>"
+
+
+def _table(df, threshold):
+    head = (
+        "<thead><tr><th>Chothia</th><th>Sequence</th>"
+        "<th>pt</th><th>hb</th><th>hy</th></tr></thead>"
+    )
+    rows = []
+    for _, r in df.iterrows():
+        cls = ' class="active"' if r["pt"] >= threshold else ""
+        rows.append(
+            f"<tr{cls}><td>{escape(str(r['Chothia']))}</td>"
+            f"<td class='seq'>{escape(str(r['Sequence']))}</td>"
+            f"<td>{r['pt']:.2f}</td><td>{r['hb']:.2f}</td><td>{r['hy']:.2f}</td></tr>"
+        )
+    return (
+        f'<table class="sortable">{head}<tbody>{"".join(rows)}</tbody></table>'
+    )
+
+
+def _chain_section(name, df, threshold):
+    return (
+        f"<section><h3>{escape(name)} chain</h3>"
+        f"{_legend()}{_plot(df, threshold)}"
+        f"<h4>HADDOCK active residues (pt &ge; {threshold})</h4>"
+        f"{_active_list(df, threshold)}"
+        f"{_table(df, threshold)}</section>"
+    )
+
+
+def write_report(jobid, heavy_df, light_df, threshold):
+    """Write report.html for the heavy and light predictions in `jobid`."""
+    chains = _chain_section("Heavy", heavy_df, threshold) + _chain_section(
+        "Light", light_df, threshold
+    )
+    html = TEMPLATE.substitute(threshold=f"{threshold:g}", chains=chains)
+    with open(os.path.join(jobid, "report.html"), "w") as f:
+        f.write(html)
