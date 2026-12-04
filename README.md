@@ -85,8 +85,10 @@ proabc2 proabc2-prediction/ --structure fab.pdb --heavy-chain H --light-chain L
 ```
 
 `--structure` accepts a PDB or mmCIF file in the folder. `--threshold` (default
-0.5) sets the `pt` probability at or above which a residue is listed as a
-HADDOCK active residue in the report.
+0.4) sets the `pt` probability at or above which a residue is listed as a
+HADDOCK active residue in the report. The default was chosen on the
+antibody–antigen complexes of Docking Benchmark 5, see
+[benchmarks/threshold.md](benchmarks/threshold.md).
 
 ### Results
 

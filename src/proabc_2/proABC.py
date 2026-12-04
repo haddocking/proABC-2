@@ -216,7 +216,7 @@ def prediction(
     input_path,
     heavy_fasta_file,
     light_fasta_file,
-    threshold=0.5,
+    threshold=0.4,
     structure=None,
     heavy_chain=None,
     light_chain=None,
@@ -394,9 +394,9 @@ def main():
     parser.add_argument(
         "--threshold",
         type=float,
-        default=0.5,
+        default=0.4,
         help="pt probability at or above which a residue is reported as a "
-        "HADDOCK active residue in report.html (default: 0.5)",
+        "HADDOCK active residue in report.html (default: 0.4)",
     )
     parser.add_argument(
         "--structure",
