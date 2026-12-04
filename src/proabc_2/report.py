@@ -159,23 +159,33 @@ def _legend():
 
 
 def _active_list(df, threshold):
-    """The Chothia residues with pt >= threshold, as a HADDOCK active list."""
-    active = [str(r["Chothia"]) for _, r in df.iterrows() if r["pt"] >= threshold]
+    """The residues with pt >= threshold, as a HADDOCK active list. The PDB
+    numbering is used when the structure gave it, else the Chothia number."""
+    pdb = "PDB_resid" in df.columns
+    active = []
+    for _, r in df.iterrows():
+        if r["pt"] < threshold:
+            continue
+        resid = str(r["PDB_resid"]) if pdb and r["PDB_resid"] != "" else None
+        active.append(resid if resid is not None else str(r["Chothia"]))
     if not active:
         return "<p>No residue reaches the threshold.</p>"
     return f"<pre>{escape(', '.join(active))}</pre>"
 
 
 def _table(df, threshold):
+    pdb = "PDB_resid" in df.columns
+    pdb_head = "<th>PDB</th>" if pdb else ""
     head = (
-        "<thead><tr><th>Chothia</th><th>Sequence</th>"
+        f"<thead><tr><th>Chothia</th>{pdb_head}<th>Sequence</th>"
         "<th>pt</th><th>hb</th><th>hy</th></tr></thead>"
     )
     rows = []
     for _, r in df.iterrows():
         cls = ' class="active"' if r["pt"] >= threshold else ""
+        pdb_cell = f"<td>{escape(str(r['PDB_resid']))}</td>" if pdb else ""
         rows.append(
-            f"<tr{cls}><td>{escape(str(r['Chothia']))}</td>"
+            f"<tr{cls}><td>{escape(str(r['Chothia']))}</td>{pdb_cell}"
             f"<td class='seq'>{escape(str(r['Sequence']))}</td>"
             f"<td>{r['pt']:.2f}</td><td>{r['hb']:.2f}</td><td>{r['hy']:.2f}</td></tr>"
         )

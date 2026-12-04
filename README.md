@@ -73,9 +73,21 @@ docker run \
 proabc2 proabc2-prediction/ heavy.fasta light.fasta
 ```
 
+Instead of the two fasta files you can give a structure and let proABC-2 take
+the chain sequences from it. The predictions are then also numbered by that
+structure (a `PDB_resid` column), not only by the Chothia scheme:
+
+```text
+proabc2 proabc2-prediction/ --structure fab.pdb --heavy-chain H --light-chain L
+```
+
+`--structure` accepts a PDB or mmCIF file in the folder. `--threshold` (default
+0.5) sets the `pt` probability at or above which a residue is listed as a
+HADDOCK active residue in the report.
+
 ### Results
 
-The output will be in the same folder as the input files, named as `heavy-pred.csv` and `light-pred.csv`.
+The output will be in the same folder as the input files, named as `heavy-pred.csv` and `light-pred.csv`, together with a self-contained `report.html`.
 
 They consist of several columns:
 

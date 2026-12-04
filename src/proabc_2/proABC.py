@@ -19,6 +19,7 @@ import proabc_2.cnn as cn
 import proabc_2.jobinput as ji
 import proabc_2.numbering as nb
 import proabc_2.report as rp
+import proabc_2.structure as st
 
 __author__ = [
     "Francesco Ambrosetti",
@@ -206,11 +207,40 @@ def reAln_H3(h_pred, h_seq, chothia):
     return re_aligned_pred
 
 
-def prediction(input_path, heavy_fasta_file, light_fasta_file, threshold=0.5):
+def _write_fasta(path, name, seq):
+    with open(path, "w") as f:
+        f.write(f">{name}\n{seq}\n")
+
+
+def prediction(
+    input_path,
+    heavy_fasta_file,
+    light_fasta_file,
+    threshold=0.5,
+    structure=None,
+    heavy_chain=None,
+    light_chain=None,
+):
     """Make the proABC 2 prediction"""
     try:
         # input folder
         jobid = input_path
+        if not jobid.endswith("/"):
+            jobid = jobid + "/"
+
+        # When a structure is given, take the chain sequences from it and
+        # write the heavy/light fasta files the pipeline reads below.
+        pdb_seqs = {}
+        if structure is not None:
+            heavy_fasta_file = heavy_fasta_file or "heavy.fasta"
+            light_fasta_file = light_fasta_file or "light.fasta"
+            for chain_id, fasta, tag in (
+                (heavy_chain, heavy_fasta_file, "H"),
+                (light_chain, light_fasta_file, "L"),
+            ):
+                seq, resids = st.chain_sequence(structure, chain_id)
+                pdb_seqs[tag] = (seq, resids)
+                _write_fasta(os.path.join(jobid, fasta), tag, seq)
 
         # name of the fasta file containing the sequence of the heavy chain
         heavy = heavy_fasta_file
@@ -229,9 +259,6 @@ def prediction(input_path, heavy_fasta_file, light_fasta_file, threshold=0.5):
 
         # only needed if you want to specify the path for HMMER
         hmmpath = ""
-
-        if not jobid.endswith("/"):
-            jobid = jobid + "/"
 
         # Open file log
         open(os.path.join(jobid, "session.log"), "w").close()  # create empty file
@@ -301,9 +328,6 @@ def prediction(input_path, heavy_fasta_file, light_fasta_file, threshold=0.5):
         ]  # Remove gaps from the sequence
         out_h_ng = out_h_ng.round(2)
 
-        # write final csv file
-        out_h_ng.to_csv(path_or_buf=os.path.join(jobid, "heavy-pred.csv"))  # chain H
-
         # chain L
         df_seq_L.columns = cols
         out_l_ng = df_seq_L[
@@ -311,7 +335,13 @@ def prediction(input_path, heavy_fasta_file, light_fasta_file, threshold=0.5):
         ]  # Remove gaps from the sequence
         out_l_ng = out_l_ng.round(2)
 
-        # write final csv file
+        # When a structure was given, add its residue numbering to each row
+        if pdb_seqs:
+            out_h_ng = st.add_pdb_numbering(out_h_ng, *pdb_seqs["H"])
+            out_l_ng = st.add_pdb_numbering(out_l_ng, *pdb_seqs["L"])
+
+        # write final csv files
+        out_h_ng.to_csv(path_or_buf=os.path.join(jobid, "heavy-pred.csv"))  # chain H
         out_l_ng.to_csv(path_or_buf=os.path.join(jobid, "light-pred.csv"))  # chain L
 
         # HTML report
@@ -337,13 +367,19 @@ def main():
     )
     parser.add_argument(
         "folder",
-        help="Path to the folder containing the .fasta files for light and heavy chains",
+        help="Path to the folder containing the input files",
     )
     parser.add_argument(
-        "heavy", help="Name of the fasta file containing the heavy chain"
+        "heavy",
+        nargs="?",
+        help="Name of the fasta file containing the heavy chain "
+        "(optional when --structure is given)",
     )
     parser.add_argument(
-        "light", help="Name of the fasta file containing the light chain"
+        "light",
+        nargs="?",
+        help="Name of the fasta file containing the light chain "
+        "(optional when --structure is given)",
     )
     parser.add_argument(
         "--threshold",
@@ -352,11 +388,35 @@ def main():
         help="pt probability at or above which a residue is reported as a "
         "HADDOCK active residue in report.html (default: 0.5)",
     )
+    parser.add_argument(
+        "--structure",
+        help="PDB or mmCIF file (in the folder) to take the chain sequences "
+        "from and to number the predictions by; needs --heavy-chain and "
+        "--light-chain",
+    )
+    parser.add_argument("--heavy-chain", help="Heavy chain ID in --structure")
+    parser.add_argument("--light-chain", help="Light chain ID in --structure")
 
     args = parser.parse_args()
 
+    structure = None
+    if args.structure:
+        if not (args.heavy_chain and args.light_chain):
+            parser.error("--structure needs --heavy-chain and --light-chain")
+        structure = os.path.join(args.folder, args.structure)
+    elif not (args.heavy and args.light):
+        parser.error("give the heavy and light fasta files, or --structure")
+
     # Make the prediction
-    prediction(args.folder, args.heavy, args.light, args.threshold)
+    prediction(
+        args.folder,
+        args.heavy,
+        args.light,
+        args.threshold,
+        structure,
+        args.heavy_chain,
+        args.light_chain,
+    )
 
 
 if __name__ == "__main__":
