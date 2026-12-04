@@ -7,6 +7,7 @@
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/ce83248d0f1f47ff96e0bc7656c83514)](https://app.codacy.com/gh/haddocking/proABC-2/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![Codacy Badge](https://app.codacy.com/project/badge/Coverage/ce83248d0f1f47ff96e0bc7656c83514)](https://app.codacy.com/gh/haddocking/proABC-2/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
 [![fair-software.eu](https://img.shields.io/badge/fair--software.eu-%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8F%20%20%E2%97%8B%20%20%E2%97%8F-yellow)](https://fair-software.eu)
+[![AI Declaration](https://img.shields.io/badge/AI_Declaration-aidecl.yaml-blue)](https://github.com/haddocking/proABC-2/blob/main/aidecl.yaml)
 
 ![proabc2 logo](https://raw.githubusercontent.com/haddocking/proABC-2/main/logo/logo.png)
 
@@ -135,4 +136,12 @@ $ head proabc2-prediction/*pred.csv
 
 ## Citation
 
-- F. Ambrosetti, T.H. Olsen, P.P. Olimpieri, B. Jiménez-García, E. Milanetti, P. Marcatilli, A.M.J.J. Bonvin. ["proABC-2: PRediction Of AntiBody Contacts v2 and its application to information-driven docking"](https://doi.org/10.1093/bioinformatics/btaa644), _Bioinformatics_, , btaa644,
+- F. Ambrosetti, T.H. Olsen, P.P. Olimpieri, B. Jiménez-García, E. Milanetti, P. Marcatili, A.M.J.J. Bonvin. ["proABC-2: PRediction Of AntiBody Contacts v2 and its application to information-driven docking"](https://doi.org/10.1093/bioinformatics/btaa644), _Bioinformatics_, 36, 5465-5467 (2020).
+
+## AI Declaration
+
+Large language models (LLM) were used in this repository from v1.0.0, for the
+modernisation (the NumPy port, the HTML report and the structure input). The
+changes were always reviewed by a human before being merged. See
+[aidecl.yaml](https://github.com/haddocking/proABC-2/blob/main/aidecl.yaml) for
+machine-readable details of the LLM usage.
